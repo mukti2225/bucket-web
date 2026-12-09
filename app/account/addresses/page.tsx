@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { addressService } from "@/services/address.service";
 import { 
   MapPin, 
   Plus, 
@@ -16,30 +17,20 @@ import {
 import { Address } from "@/types";
 
 export default function AccountAddressesPage() {
-  const [addresses, setAddresses] = useState<Address[]>([
-    {
-      id: "addr-1",
-      label: "Rumah Utama",
-      recipientName: "Budi Santoso",
-      phone: "0812-3456-7890",
-      addressLine: "Jl. Melati No. 10, RT 02/RW 04, Kebayoran Baru",
-      city: "Jakarta Selatan",
-      postalCode: "12140",
-      isDefault: true,
-      notes: "Pagar warna hitam, sebelah minimarket, bisa titip resepsionis.",
-    },
-    {
-      id: "addr-2",
-      label: "Kantor Menara",
-      recipientName: "Budi Santoso",
-      phone: "0812-3456-7890",
-      addressLine: "Gedung Menara Sudirman Lantai 15, Jl. Jend. Sudirman Kav 60",
-      city: "Jakarta Pusat",
-      postalCode: "12190",
-      isDefault: false,
-      notes: "Kirim saat jam kerja 09.00 - 17.00 WIB. Titip di lobi security lantai 1.",
-    },
-  ]);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await addressService.getAddresses();
+      if (active && res.success && Array.isArray(res.data)) {
+        setAddresses(res.data);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -81,32 +72,32 @@ export default function AccountAddressesPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!receiverName || !addressLine) return;
 
     if (editingId) {
-      setAddresses((prev) =>
-        prev.map((a) => {
-          if (a.id === editingId) {
-            return {
-              ...a,
-              label,
-              recipientName: receiverName,
-              phone,
-              addressLine,
-              city,
-              postalCode,
-              notes,
-              isDefault: isDefault ? true : a.isDefault,
-            };
-          }
-          return isDefault ? { ...a, isDefault: false } : a;
-        })
-      );
+      const res = await addressService.updateAddress(editingId, {
+        label,
+        recipientName: receiverName,
+        phone,
+        addressLine,
+        city,
+        postalCode,
+        notes,
+        isDefault,
+      });
+      if (res.success && res.data) {
+        const updated = res.data;
+        setAddresses((prev) =>
+          prev.map((a) => {
+            if (a.id === editingId) return updated;
+            return isDefault ? { ...a, isDefault: false } : a;
+          })
+        );
+      }
     } else {
-      const newAddr: Address = {
-        id: `addr-${Date.now()}`,
+      const res = await addressService.addAddress({
         label: label || "Alamat Tambahan",
         recipientName: receiverName,
         phone,
@@ -115,27 +106,34 @@ export default function AccountAddressesPage() {
         postalCode,
         notes,
         isDefault: isDefault || addresses.length === 0,
-      };
-
-      setAddresses((prev) => {
-        if (isDefault) {
-          return [newAddr, ...prev.map((a) => ({ ...a, isDefault: false }))];
-        }
-        return [...prev, newAddr];
       });
+      if (res.success && res.data) {
+        const newAddr = res.data;
+        setAddresses((prev) =>
+          newAddr.isDefault
+            ? [newAddr, ...prev.map((a) => ({ ...a, isDefault: false }))]
+            : [...prev, newAddr]
+        );
+      }
     }
 
     setIsModalOpen(false);
   };
 
-  const handleSetDefault = (id: string) => {
-    setAddresses((prev) =>
-      prev.map((a) => ({ ...a, isDefault: a.id === id }))
-    );
+  const handleSetDefault = async (id: string) => {
+    const res = await addressService.updateAddress(id, { isDefault: true });
+    if (res.success) {
+      setAddresses((prev) =>
+        prev.map((a) => ({ ...a, isDefault: a.id === id }))
+      );
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setAddresses((prev) => prev.filter((a) => a.id !== id));
+  const handleDelete = async (id: string) => {
+    const res = await addressService.deleteAddress(id);
+    if (res.success) {
+      setAddresses((prev) => prev.filter((a) => a.id !== id));
+    }
   };
 
   const filteredAddresses = addresses.filter((a) => {

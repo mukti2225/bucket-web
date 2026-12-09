@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { PRODUCTS } from "@/data/products";
+import { api } from "@/services/api";
 
 export interface CartLineItem {
   id: string;
@@ -15,83 +15,137 @@ export interface CartLineItem {
 
 interface CartStoreState {
   items: CartLineItem[];
+  activeUserId: string | null;
   isOpen: boolean;
+  syncForUser: (userId: string | null) => Promise<void>;
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
-  addItem: (item: Omit<CartLineItem, "id">) => void;
-  removeItem: (id: string) => void;
-  updateQuantity: (id: string, delta: number) => void;
-  clearCart: () => void;
+  addItem: (
+    userId: string,
+    item: Omit<CartLineItem, "id">,
+    options?: { openDrawer?: boolean }
+  ) => Promise<void>;
+  removeItem: (userId: string | null, id: string) => Promise<void>;
+  updateQuantity: (userId: string | null, id: string, delta: number) => Promise<void>;
+  clearCart: (userId: string | null) => Promise<void>;
   totalAmount: () => number;
   totalCount: () => number;
 }
 
 export const useCartStore = create<CartStoreState>((set, get) => ({
-  items: [
-    {
-      id: "cart-item-1",
-      productId: "prod-1",
-      name: "Sweet Blush",
-      image: PRODUCTS[0].images[0],
-      variantName: "Regular",
-      variantPrice: 599000,
-      addons: [
-        { id: "addon-card", name: "Kartu Ucapan Premium", price: 10000 },
-      ],
-      quantity: 1,
-    },
-  ],
+  items: [],
+  activeUserId: null,
   isOpen: false,
+
+  syncForUser: async (userId) => {
+    if (!userId) {
+      set({ items: [], activeUserId: null, isOpen: false });
+      return;
+    }
+    if (get().activeUserId === userId) return;
+    set({ activeUserId: userId });
+
+    const res = await api.get<CartLineItem[]>("/cart");
+    if (res.success && Array.isArray(res.data)) {
+      set({ items: res.data, activeUserId: userId });
+    } else {
+      set({ items: [], activeUserId: userId });
+    }
+  },
+
   openCart: () => set({ isOpen: true }),
   closeCart: () => set({ isOpen: false }),
   toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
-  addItem: (item) =>
+
+  addItem: async (userId, item, options) => {
+    const shouldOpen = options?.openDrawer ?? true;
+    const tempId = `temp-${Date.now()}`;
+
     set((state) => {
       const existingIndex = state.items.findIndex(
         (i) =>
           i.productId === item.productId &&
           i.variantName === item.variantName &&
-          JSON.stringify(i.addons) === JSON.stringify(item.addons)
+          JSON.stringify(i.addons) === JSON.stringify(item.addons) &&
+          (i.floristNote || "") === (item.floristNote || "")
       );
 
+      let nextItems: CartLineItem[];
       if (existingIndex > -1) {
-        const nextItems = [...state.items];
-        nextItems[existingIndex].quantity += item.quantity;
-        return { items: nextItems, isOpen: true };
+        nextItems = [...state.items];
+        nextItems[existingIndex] = {
+          ...nextItems[existingIndex],
+          quantity: nextItems[existingIndex].quantity + item.quantity,
+        };
+      } else {
+        nextItems = [...state.items, { ...item, id: tempId }];
       }
 
-      const newItem: CartLineItem = {
-        ...item,
-        id: `cart-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      return {
+        items: nextItems,
+        activeUserId: userId,
+        isOpen: shouldOpen ? true : state.isOpen,
       };
-      return { items: [...state.items, newItem], isOpen: true };
-    }),
-  removeItem: (id) =>
+    });
+
+    const res = await api.post<CartLineItem>("/cart", item);
+    if (res.success && res.data) {
+      const saved = res.data;
+      set((state) => {
+        const hasSaved = state.items.some((i) => i.id === saved.id);
+        const nextItems = hasSaved
+          ? state.items
+              .filter((i) => i.id !== tempId)
+              .map((i) => (i.id === saved.id ? saved : i))
+          : state.items.map((i) => (i.id === tempId ? saved : i));
+        return { items: nextItems, activeUserId: userId };
+      });
+    }
+  },
+
+  removeItem: async (userId, id) => {
     set((state) => ({
       items: state.items.filter((item) => item.id !== id),
-    })),
-  updateQuantity: (id, delta) =>
-    set((state) => {
-      const nextItems = state.items
-        .map((item) => {
-          if (item.id === id) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartLineItem[];
+    }));
+    if (userId) {
+      await api.delete(`/cart?id=${encodeURIComponent(id)}`);
+    }
+  },
 
-      return { items: nextItems };
-    }),
-  clearCart: () => set({ items: [] }),
+  updateQuantity: async (userId, id, delta) => {
+    const target = get().items.find((i) => i.id === id);
+    if (!target) return;
+    const newQty = Math.max(0, target.quantity + delta);
+
+    set((state) => ({
+      items:
+        newQty === 0
+          ? state.items.filter((item) => item.id !== id)
+          : state.items.map((item) =>
+              item.id === id ? { ...item, quantity: newQty } : item
+            ),
+    }));
+
+    if (userId) {
+      await api.patch("/cart", { id, quantity: newQty });
+    }
+  },
+
+  clearCart: async (userId) => {
+    set({ items: [] });
+    if (userId) {
+      await api.delete("/cart");
+    }
+  },
+
   totalAmount: () => {
     return get().items.reduce((sum, item) => {
       const addonsTotal = item.addons.reduce((a, b) => a + b.price, 0);
       return sum + (item.variantPrice + addonsTotal) * item.quantity;
     }, 0);
   },
+
   totalCount: () => {
     return get().items.reduce((sum, item) => sum + item.quantity, 0);
   },

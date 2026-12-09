@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { 
   LayoutDashboard, 
   ShoppingBag, 
@@ -13,7 +14,9 @@ import {
   ArrowLeft,
   Bell,
   Sparkles,
-  ExternalLink
+  ExternalLink,
+  LogOut,
+  ShieldAlert
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -23,7 +26,58 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { user } = useAuthStore();
+  const router = useRouter();
+  const { user, isAuthenticated, isHydrated, logout } = useAuthStore();
+
+  useEffect(() => {
+    if (isHydrated && !isAuthenticated) {
+      router.replace(`/login?redirect=${encodeURIComponent(pathname || "/admin")}`);
+    }
+  }, [isHydrated, isAuthenticated, pathname, router]);
+
+  if (!isHydrated || !isAuthenticated || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F3F0]/60 p-6">
+        <div className="w-full max-w-md rounded-2xl border border-[#E8E1DC] bg-white p-8 text-center space-y-3 shadow-xs">
+          <div className="mx-auto h-10 w-10 rounded-full bg-[#315C4C]/10 animate-pulse" />
+          <p className="text-sm font-semibold text-[#24211F]">Memverifikasi akses admin...</p>
+          <p className="text-xs text-[#766F69]">Mohon tunggu sebentar.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (user.role !== "ADMIN") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FFFDFC] p-6">
+        <div className="w-full max-w-md rounded-2xl border border-[#E8E1DC] bg-white p-8 text-center space-y-4 shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#B84A4A]/10 text-[#B84A4A]">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="font-serif text-2xl font-semibold text-[#24211F]">
+            Akses Ditolak
+          </h1>
+          <p className="text-xs text-[#766F69] leading-relaxed">
+            Halaman ini hanya tersedia untuk akun dengan peran Administrator.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <Link
+              href="/account"
+              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#315C4C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#284C3F] transition"
+            >
+              Ke Akun Saya
+            </Link>
+            <Link
+              href="/"
+              className="flex-1 inline-flex items-center justify-center rounded-xl border border-[#E8E1DC] bg-white px-4 py-2.5 text-xs font-semibold text-[#24211F] hover:bg-[#F7F3F0] transition"
+            >
+              Ke Beranda
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const sidebarLinks = [
     { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
@@ -107,9 +161,20 @@ export default function AdminLayout({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Lihat Toko Pelanggan</span>
           </Link>
-          <div className="px-2 pt-1 text-[11px] text-white/50 text-center">
-            Logged in as {user?.email || "admin@floretta.id"}
+          <div className="px-2 pt-1 text-[11px] text-white/50 text-center truncate">
+            {user.email}
           </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.replace("/login");
+            }}
+            className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 py-2 text-xs font-medium text-white/80 hover:bg-white/10 transition cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Keluar</span>
+          </button>
         </div>
       </aside>
 

@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { orderService } from "@/services/order.service";
+import { Order } from "@/types";
 import { 
   ShoppingBag, 
   Search, 
@@ -56,88 +58,107 @@ export default function AccountOrdersPage() {
 
   const tabs = [
     { id: "ALL", label: "Semua" },
-    { id: "MENUNGGU_BAYAR", label: "Belum Bayar" },
+    { id: "MENUNGGU_PEMBAYARAN", label: "Belum Bayar" },
     { id: "SEDANG_DIRANGKAI", label: "Sedang Dirangkai" },
+    { id: "QUALITY_CHECK", label: "Quality Check" },
     { id: "DIKIRIM", label: "Dalam Pengiriman" },
     { id: "SELESAI", label: "Selesai" },
-    { id: "BATAL", label: "Dibatalkan" },
   ];
 
-  const orders: OrderItem[] = [
-    {
-      id: "ord-1",
-      orderNumber: "FD250616-00123",
-      date: "16 Jun 2025, 10:24",
-      status: "SEDANG_DIRANGKAI",
-      statusLabel: "Sedang Dirangkai",
-      statusBadgeClass: "bg-amber-50 text-amber-700 border-amber-200",
-      recipientName: "Cantika Budi Santosa",
-      deliveryDate: "16 Jun 2025 (13.00 - 16.00 WIB)",
-      total: 629000,
-      items: [
-        {
-          name: "Sweet Blush Hand Bouquet",
-          variant: "Regular (10 Mawar Pink Import)",
-          addon: "Kartu Ucapan Handwritten",
-          price: 599000,
-          quantity: 1,
-          image: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=600&q=80",
-        },
-      ],
-      qcPhoto: {
-        url: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=1000&q=80",
-        timestamp: "16 Jun 2025, 11:45 WIB",
-        note: "Rangkaian mawar soft pink dan baby breath segar lolos uji QC kelopak mekar dan pita satin rapi.",
-      },
-    },
-    {
-      id: "ord-2",
-      orderNumber: "FD250520-00891",
-      date: "20 Mei 2025, 14:10",
-      status: "SELESAI",
-      statusLabel: "Selesai & Diterima",
-      statusBadgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      recipientName: "Siti Aminah (Ibu)",
-      deliveryDate: "20 Mei 2025 (10.00 - 13.00 WIB)",
-      total: 799000,
-      items: [
-        {
-          name: "White Serenade Casablanca Lily",
-          variant: "Deluxe Edition",
-          addon: "Cokelat Artisan Belgia",
-          price: 769000,
-          quantity: 1,
-          image: "https://images.unsplash.com/photo-1533616688419-b7a585564566?auto=format&fit=crop&w=600&q=80",
-        },
-      ],
-      qcPhoto: {
-        url: "https://images.unsplash.com/photo-1533616688419-b7a585564566?auto=format&fit=crop&w=1000&q=80",
-        timestamp: "20 Mei 2025, 09:30 WIB",
-        note: "Bunga lily putih mekar sempurna, telah diterima langsung oleh Ibu Siti Aminah.",
-      },
-    },
-    {
-      id: "ord-3",
-      orderNumber: "FD250412-00445",
-      date: "12 Apr 2025, 09:15",
-      status: "SELESAI",
-      statusLabel: "Selesai & Diterima",
-      statusBadgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      recipientName: "Rian Pratama (Wisuda)",
-      deliveryDate: "12 Apr 2025 (08.00 - 12.00 WIB)",
-      total: 589000,
-      items: [
-        {
-          name: "Sunshine Day Flower Bouquet",
-          variant: "Regular",
-          addon: "Boneka Teddy Wisuda Toga",
-          price: 559000,
-          quantity: 1,
-          image: "https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=600&q=80",
-        },
-      ],
-    },
-  ];
+  const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await orderService.getOrders();
+      if (!active) return;
+      if (res.success && Array.isArray(res.data)) {
+        const mapped: OrderItem[] = res.data.map((o: Order) => {
+          const statusMap: Record<
+            Order["status"],
+            { label: string; badgeClass: string }
+          > = {
+            MENUNGGU_PEMBAYARAN: {
+              label: "Menunggu Pembayaran",
+              badgeClass: "bg-slate-50 text-slate-700 border-slate-200",
+            },
+            SEDANG_DIRANGKAI: {
+              label: "Sedang Dirangkai",
+              badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
+            },
+            QUALITY_CHECK: {
+              label: "Quality Check",
+              badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
+            },
+            DIKIRIM: {
+              label: "Dalam Pengiriman",
+              badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+            },
+            SELESAI: {
+              label: "Selesai & Diterima",
+              badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+            },
+          };
+          const info = statusMap[o.status] || {
+            label: o.status,
+            badgeClass: "bg-slate-50 text-slate-700 border-slate-200",
+          };
+
+          const rawItems = (o.items || []) as unknown as Array<Record<string, unknown>>;
+          const mappedItems = rawItems.map((it) => {
+            const product = it.product as Record<string, unknown> | undefined;
+            const variant = it.selectedVariant as Record<string, unknown> | undefined;
+            const addons = Array.isArray(it.addons)
+              ? (it.addons as Array<Record<string, unknown>>)
+              : Array.isArray(it.selectedAddons)
+              ? (it.selectedAddons as Array<Record<string, unknown>>)
+              : [];
+
+            return {
+              name: String(it.name || product?.name || "Rangkaian Bunga"),
+              variant: String(it.variantName || variant?.name || "Regular"),
+              addon: addons.length > 0 ? addons.map((a) => String(a.name)).join(", ") : undefined,
+              price: Number(it.variantPrice || variant?.price || 0),
+              quantity: Number(it.quantity || 1),
+              image: String(
+                it.image ||
+                  (Array.isArray(product?.images) ? product?.images[0] : "") ||
+                  "/placeholder.jpg"
+              ),
+            };
+          });
+
+          return {
+            id: o.id,
+            orderNumber: o.orderNumber,
+            date: o.createdAt,
+            status: o.status as unknown as OrderItem["status"],
+            statusLabel: info.label,
+            statusBadgeClass: info.badgeClass,
+            recipientName: o.recipient?.name || o.customerName,
+            deliveryDate: o.delivery
+              ? `${o.delivery.date} (${o.delivery.timeSlot})`
+              : "-",
+            total: o.total,
+            items: mappedItems,
+            qcPhoto: o.qcPhotoUrl
+              ? {
+                  url: o.qcPhotoUrl,
+                  timestamp: o.qcPhotoTimestamp || "",
+                  note: "",
+                }
+              : undefined,
+          };
+        });
+        setOrders(mapped);
+      }
+      setIsLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -201,7 +222,11 @@ export default function AccountOrdersPage() {
       {/* 2. ORDERS LIST (SHOPEE STYLE ORDER CARDS) */}
       {/* ========================================================================= */}
       <div className="space-y-5">
-        {filteredOrders.length > 0 ? (
+        {isLoading ? (
+          <div className="rounded-2xl sm:rounded-3xl border border-[#E8E1DC] bg-white p-12 text-center text-xs text-[#766F69]">
+            Memuat daftar pesanan...
+          </div>
+        ) : filteredOrders.length > 0 ? (
           filteredOrders.map((order) => (
             <div
               key={order.id}
@@ -281,6 +306,15 @@ export default function AccountOrdersPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {String(order.status) === "MENUNGGU_PEMBAYARAN" && (
+                      <Link
+                        href={`/checkout/payment?orderNumber=${encodeURIComponent(order.orderNumber)}`}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#C58A32] px-4 text-xs font-semibold text-white hover:bg-[#B07A28] transition shadow-2xs"
+                      >
+                        <span>Bayar Sekarang</span>
+                      </Link>
+                    )}
+
                     {order.qcPhoto && (
                       <button
                         type="button"
@@ -298,7 +332,7 @@ export default function AccountOrdersPage() {
                     )}
 
                     <Link
-                      href="/track-order"
+                      href={`/track/${encodeURIComponent(order.orderNumber)}`}
                       className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#E8E1DC] bg-white px-4 text-xs font-semibold text-[#24211F] hover:bg-[#FAF8F5] transition"
                     >
                       <Truck className="h-3.5 w-3.5 text-[#766F69]" />

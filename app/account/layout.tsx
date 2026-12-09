@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { 
   User, 
   ShoppingBag, 
@@ -9,10 +10,7 @@ import {
   Calendar, 
   MapPin, 
   ShieldCheck,
-  Sparkles,
-  Ticket,
-  Coins,
-  Package
+  Sparkles
 } from "lucide-react";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
@@ -24,10 +22,32 @@ export default function AccountLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { user } = useAuthStore();
+  const router = useRouter();
+  const { user, isAuthenticated, isHydrated } = useAuthStore();
+
+  useEffect(() => {
+    if (isHydrated && !isAuthenticated) {
+      router.replace(`/login?redirect=${encodeURIComponent(pathname || "/account")}`);
+    }
+  }, [isHydrated, isAuthenticated, pathname, router]);
+
+  if (!isHydrated || !isAuthenticated || !user) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl border border-[#E8E1DC] bg-white p-8 text-center space-y-3 shadow-xs">
+            <div className="mx-auto h-10 w-10 rounded-full bg-[#315C4C]/10 animate-pulse" />
+            <p className="text-sm font-semibold text-[#24211F]">Memeriksa sesi akun...</p>
+            <p className="text-xs text-[#766F69]">Mohon tunggu sebentar.</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const navItems = [
-    { name: "Ringkasan", href: "/account", icon: User },
     { name: "Pesanan Saya", href: "/account/orders", icon: ShoppingBag },
     { name: "Profil Saya", href: "/account/profile", icon: User },
     { name: "Daftar Alamat", href: "/account/addresses", icon: MapPin },
@@ -65,7 +85,7 @@ export default function AccountLayout({
                       </h1>
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#315C4C]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#315C4C]">
                         <Sparkles className="h-3 w-3 text-[#C97878]" />
-                        Member Gold Florétta
+                        Member Florétta
                       </span>
                       {user?.role === "ADMIN" && (
                         <span className="rounded-full bg-[#C97878]/15 px-2 py-0.5 text-[10px] font-bold text-[#C97878]">
@@ -74,33 +94,14 @@ export default function AccountLayout({
                       )}
                     </div>
                     <p className="text-xs text-[#766F69] mt-1">
-                      {user?.email || "budi.santoso@example.com"} • {user?.phone || "0812-3456-7890"}
+                      {user.email}
+                      {user.phone ? ` • ${user.phone}` : ""}
                     </p>
                   </div>
                 </div>
 
-                {/* Shopee / Tokopedia Loyalty & Quick Badges */}
+                {/* Quick Admin Portal Action */}
                 <div className="flex items-center gap-3 sm:gap-6 border-t lg:border-t-0 pt-4 lg:pt-0 border-[#E8E1DC]/80">
-                  <div className="flex items-center gap-2.5 bg-[#FAF8F5] px-3.5 py-2 rounded-2xl border border-[#E8E1DC]/60">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                      <Coins className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-[#766F69] font-medium">Florétta Poin</p>
-                      <p className="text-xs font-bold text-[#24211F]">1.250 Poin</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 bg-[#FAF8F5] px-3.5 py-2 rounded-2xl border border-[#E8E1DC]/60">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#C97878]">
-                      <Ticket className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-[#766F69] font-medium">Voucher Aktif</p>
-                      <p className="text-xs font-bold text-[#24211F]">3 Kupon</p>
-                    </div>
-                  </div>
-
                   {user?.role === "ADMIN" && (
                     <Link
                       href="/admin"

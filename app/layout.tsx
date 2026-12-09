@@ -16,6 +16,7 @@ const inter = Inter({
 });
 
 import { CartProvider } from "@/context/CartContext";
+import AuthInitializer from "@/components/shared/AuthInitializer";
 
 export const metadata: Metadata = {
   title: "Florétta — Bunga untuk Setiap Cerita Berharga",
@@ -33,6 +34,7 @@ export default function RootLayout({
       className={`${playfair.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-[#FFFDFC] text-[#24211F]">
+        <AuthInitializer />
         <CartProvider>
           {children}
         </CartProvider>

@@ -2,23 +2,45 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authService } from "@/services/auth.service";
+import { extractZodFieldErrors, forgotPasswordSchema } from "@/lib/validation/auth";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    setFormError(null);
+    setFieldErrors({});
+
+    const parsed = forgotPasswordSchema.safeParse({ email });
+    if (!parsed.success) {
+      setFieldErrors(extractZodFieldErrors(parsed.error));
+      return;
+    }
+
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      setSubmitted(true);
-    }, 600);
+    const res = await authService.forgotPassword(parsed.data);
+    setIsLoading(false);
+
+    if (!res.success) {
+      if (res.error?.fields) {
+        setFieldErrors(res.error.fields);
+      }
+      setFormError(
+        res.error?.message || "Gagal mengirim tautan pemulihan. Silakan coba lagi."
+      );
+      return;
+    }
+
+    setSubmitted(true);
   };
 
   return (
@@ -51,7 +73,7 @@ export default function ForgotPasswordPage() {
                 Tautan Terkirim!
               </h3>
               <p className="text-xs text-[#766F69] leading-relaxed">
-                Kami telah mengirimkan instruksi pemulihan ke <span className="font-semibold text-[#24211F]">{email}</span>. Silakan periksa kotak masuk atau spam email Anda.
+                Jika email <span className="font-semibold text-[#24211F]">{email}</span> terdaftar, instruksi pemulihan telah dikirim. Silakan periksa kotak masuk atau folder spam Anda.
               </p>
               <div className="pt-2">
                 <Link href="/login">
@@ -62,14 +84,25 @@ export default function ForgotPasswordPage() {
               </div>
             </div>
           ) : (
-            <form className="space-y-5" onSubmit={handleSubmit}>
+            <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-[#B84A4A]/10 border border-[#B84A4A]/20 p-3 text-xs text-[#B84A4A]"
+                >
+                  {formError}
+                </div>
+              )}
+
               <Input
                 label="Alamat Email Terdaftar"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"
+                error={fieldErrors.email}
               />
 
               <Button

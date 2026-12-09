@@ -16,11 +16,28 @@ import {
 import { formatCurrency } from "@/utils/currency";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
+import { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
+import { settingsService } from "@/services/settings.service";
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, totalAmount } = useCart();
-  const shippingEstimate = items.length > 0 ? 30000 : 0;
+  const [defaultDeliveryFee, setDefaultDeliveryFee] = useState(30000);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await settingsService.getSettings();
+      if (active && res.success && res.data) {
+        setDefaultDeliveryFee(res.data.deliveryFee);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const shippingEstimate = items.length > 0 ? defaultDeliveryFee : 0;
   const grandTotal = totalAmount + shippingEstimate;
 
   return (

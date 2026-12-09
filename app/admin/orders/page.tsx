@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { orderService } from "@/services/order.service";
 import { 
   ShoppingBag, 
   Search, 
@@ -25,142 +26,20 @@ import { formatCurrency } from "@/utils/currency";
 import { Order } from "@/types";
 
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([
-    {
-      id: "ord-1",
-      orderNumber: "FD250616-00123",
-      createdAt: "2025-06-16T10:24:00Z",
-      status: "SEDANG_DIRANGKAI",
-      customerName: "Budi Santoso",
-      customerPhone: "0812-3456-7890",
-      recipient: {
-        name: "Cantika Budi Santosa",
-        phone: "0812-3456-7890",
-        relationship: "Pasangan",
-        address: "Jl. Melati No. 10, Kebayoran Baru",
-        city: "Jakarta Selatan",
-        deliveryNotes: "Titipkan security jika keluar.",
-      },
-      delivery: {
-        date: "Sen, 16 Jun 2025",
-        timeSlot: "13.00 - 16.00",
-      },
-      messageCard: {
-        to: "Cantika",
-        from: "Budi",
-        content: "Selamat ulang tahun yang terindah untukmu! Semoga harimu seharum dan seindah bunga-bunga ini.",
-      },
-      items: [
-        {
-          id: "item-1",
-          product: {
-            id: "prod-1",
-            slug: "sweet-blush",
-            name: "Sweet Blush",
-            category: "Hand Bouquet",
-            price: 599000,
-            rating: 4.9,
-            reviewsCount: 120,
-            shortDescription: "Mawar pink dengan baby breath",
-            description: "Deskripsi",
-            flowerComposition: ["Mawar Soft Pink", "Baby's Breath", "Eucalyptus"],
-            images: [
-              "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=400&q=80",
-            ],
-            color: "pink",
-            colorName: "Pink",
-            occasions: ["Ulang Tahun"],
-            variants: [],
-            addons: [],
-            stock: 10,
-            isFreshGuarantee: true,
-            sameDayDelivery: true,
-          },
-          selectedVariant: { id: "v1", name: "Regular", price: 599000 },
-          selectedAddons: [],
-          quantity: 1,
-        },
-      ],
-      subtotal: 599000,
-      deliveryFee: 30000,
-      total: 629000,
-      qcPhotoUrl: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=800&q=80",
-      qcPhotoTimestamp: "16 Jun 2025, 12:15 WIB",
-      qcNote: "Mawar segar grade A lolos inspeksi kesegaran.",
-    },
-    {
-      id: "ord-2",
-      orderNumber: "FD250616-00122",
-      createdAt: "2025-06-16T09:15:00Z",
-      status: "MENUNGGU_PEMBAYARAN",
-      customerName: "Siti Rahma",
-      customerPhone: "0813-9999-8888",
-      recipient: {
-        name: "Ibu Fatimah",
-        phone: "0813-1111-2222",
-        relationship: "Ibu",
-        address: "Jl. Tebet Barat Dalam No. 45",
-        city: "Jakarta Selatan",
-      },
-      delivery: {
-        date: "Sen, 16 Jun 2025",
-        timeSlot: "10.00 - 13.00",
-      },
-      items: [],
-      subtotal: 769000,
-      deliveryFee: 30000,
-      total: 799000,
-    },
-    {
-      id: "ord-3",
-      orderNumber: "FD250616-00121",
-      createdAt: "2025-06-16T08:40:00Z",
-      status: "QUALITY_CHECK",
-      customerName: "Andi Pratama",
-      customerPhone: "0811-2222-3333",
-      recipient: {
-        name: "Nadia Utami",
-        phone: "0811-4444-5555",
-        relationship: "Sahabat",
-        address: "Apartemen Sudirman Tower A Unit 1204",
-        city: "Jakarta Pusat",
-      },
-      delivery: {
-        date: "Sen, 16 Jun 2025",
-        timeSlot: "13.00 - 16.00",
-      },
-      items: [],
-      subtotal: 569000,
-      deliveryFee: 30000,
-      total: 599000,
-    },
-    {
-      id: "ord-4",
-      orderNumber: "FD250616-00120",
-      createdAt: "2025-06-16T08:12:00Z",
-      status: "SELESAI",
-      customerName: "Dewi Lestari",
-      customerPhone: "0812-7777-6666",
-      recipient: {
-        name: "Ibu Dewi",
-        phone: "0812-7777-6666",
-        relationship: "Diri Sendiri",
-        address: "Jl. Senopati No. 88",
-        city: "Jakarta Selatan",
-      },
-      delivery: {
-        date: "Sen, 16 Jun 2025",
-        timeSlot: "09.00 - 12.00",
-      },
-      items: [],
-      subtotal: 719000,
-      deliveryFee: 30000,
-      total: 749000,
-      qcPhotoUrl: "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=800&q=80",
-      qcPhotoTimestamp: "16 Jun 2025, 08:30 WIB",
-      qcNote: "Buket terkirim aman dan diterima resepsionis.",
-    },
-  ]);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await orderService.getOrders();
+      if (active && res.success && Array.isArray(res.data)) {
+        setOrders(res.data);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -198,36 +77,40 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const handleUpdateStatusSubmit = () => {
+  const handleUpdateStatusSubmit = async () => {
     if (!selectedOrder) return;
     setIsUpdatingStatus(true);
 
-    setTimeout(() => {
-      setOrders((prev) =>
-        prev.map((o) => {
-          if (o.id === selectedOrder.id) {
-            return {
-              ...o,
-              status: newStatus,
-              ...(newStatus === "QUALITY_CHECK"
-                ? {
-                    qcPhotoUrl:
-                      o.qcPhotoUrl ||
-                      "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=800&q=80",
-                    qcPhotoTimestamp: "16 Jun 2025, " + new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB",
-                    qcNote: qcNoteInput || "Bunga lolos standar kualitas florist Florétta.",
-                  }
-                : {}),
-            };
+    const qcData =
+      newStatus === "QUALITY_CHECK"
+        ? {
+            qcPhotoUrl:
+              selectedOrder.qcPhotoUrl ||
+              "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=800&q=80",
+            qcPhotoTimestamp: `${new Date().toLocaleDateString("id-ID")} ${new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`,
+            qcNote: qcNoteInput || "Bunga lolos standar kualitas florist Florétta.",
           }
-          return o;
-        })
-      );
+        : undefined;
 
+    const res = await orderService.updateOrderStatus(
+      selectedOrder.orderNumber,
+      newStatus,
+      qcData
+    );
+
+    if (res.success) {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === selectedOrder.id
+            ? { ...o, status: newStatus, ...(qcData || {}) }
+            : o
+        )
+      );
       setSelectedOrder(null);
-      setIsUpdatingStatus(false);
       setQcNoteInput("");
-    }, 500);
+    }
+
+    setIsUpdatingStatus(false);
   };
 
   return (

@@ -2,36 +2,62 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, Sparkles, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/auth.store";
+import { extractZodFieldErrors, registerSchema } from "@/lib/validation/auth";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { login } = useAuthStore();
+  const { isAuthenticated, isHydrated, register } = useAuthStore();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isHydrated && isAuthenticated) {
+      router.replace("/account");
+    }
+  }, [isHydrated, isAuthenticated, router]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !password) {
-      setError("Silakan lengkapi semua kolom wajib.");
+    setFormError(null);
+    setFieldErrors({});
+
+    const parsed = registerSchema.safeParse({
+      name,
+      email,
+      phone: phone || undefined,
+      password,
+    });
+
+    if (!parsed.success) {
+      setFieldErrors(extractZodFieldErrors(parsed.error));
       return;
     }
-    setError(null);
-    setIsLoading(true);
 
-    setTimeout(() => {
-      login(email, "CUSTOMER");
-      setIsLoading(false);
-      router.push("/account");
-    }, 700);
+    setIsSubmitting(true);
+    const res = await register(parsed.data);
+    setIsSubmitting(false);
+
+    if (!res.success || !res.data?.user) {
+      if (res.error?.fields) {
+        setFieldErrors(res.error.fields);
+      }
+      setFormError(
+        res.error?.message || "Pendaftaran gagal. Silakan periksa kembali data Anda."
+      );
+      return;
+    }
+
+    router.replace("/account");
   };
 
   return (
@@ -72,46 +98,57 @@ export default function RegisterPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-2xl border border-[#E8E1DC] bg-white p-8 shadow-sm sm:px-10">
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {error && (
-              <div className="rounded-xl bg-[#B84A4A]/10 border border-[#B84A4A]/20 p-3 text-xs text-[#B84A4A]">
-                {error}
+          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-[#B84A4A]/10 border border-[#B84A4A]/20 p-3 text-xs text-[#B84A4A]"
+              >
+                {formError}
               </div>
             )}
 
             <Input
               label="Nama Lengkap"
               required
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Budi Santoso"
+              error={fieldErrors.name}
             />
 
             <Input
               label="Alamat Email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
+              error={fieldErrors.email}
             />
 
             <Input
               label="Nomor WhatsApp / HP"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0812-3456-7890"
               helperText="Digunakan untuk konfirmasi pesanan dan status pengiriman."
+              error={fieldErrors.phone}
             />
 
             <Input
               label="Kata Sandi"
               type="password"
               required
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 8 karakter"
+              error={fieldErrors.password}
             />
 
             <div className="pt-2">
@@ -120,7 +157,7 @@ export default function RegisterPage() {
                 variant="primary"
                 size="lg"
                 className="w-full"
-                isLoading={isLoading}
+                isLoading={isSubmitting}
               >
                 Daftar Sekarang
               </Button>
@@ -133,7 +170,7 @@ export default function RegisterPage() {
               href="/login"
               className="font-semibold text-[#315C4C] hover:underline"
             >
-              Masuk di Sini
+              Masuk di sini
             </Link>
           </div>
         </div>

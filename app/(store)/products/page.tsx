@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { 
   ChevronRight, 
   SlidersHorizontal, 
@@ -10,28 +10,47 @@ import {
   RotateCcw,
   Sparkles
 } from "lucide-react";
-import { PRODUCTS, OCCASIONS_LIST } from "@/data/products";
+import { OCCASIONS_LIST } from "@/data/products";
 import ProductCard from "@/components/product/ProductCard";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
-import { ProductCategory, ProductOccasion } from "@/types";
+import { Product, ProductOccasion } from "@/types";
+import { productService } from "@/services/product.service";
+import { categoryService } from "@/services/category.service";
 
 export default function ProductListingPage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<{ name: string; count: number }[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   // Filter States
-  const [selectedCategory, setSelectedCategory] = useState<string>("Hand Bouquet");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [maxPrice, setMaxPrice] = useState<number>(2000000);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedOccasion, setSelectedOccasion] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"terlaris" | "termurah" | "termahal" | "rating">("terlaris");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  const categories: { name: ProductCategory; count: number }[] = [
-    { name: "Hand Bouquet", count: 32 },
-    { name: "Flower Box", count: 18 },
-    { name: "Standing Flower", count: 12 },
-    { name: "Bunga Meja", count: 15 },
-    { name: "Hadiah & Hampers", count: 14 },
-  ];
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [prodRes, catRes] = await Promise.all([
+        productService.getProducts(),
+        categoryService.getCategories(),
+      ]);
+      if (!active) return;
+      if (prodRes.success && Array.isArray(prodRes.data)) {
+        setProducts(prodRes.data);
+      }
+      if (catRes.success && Array.isArray(catRes.data)) {
+        setCategories(catRes.data.map((c) => ({ name: c.name, count: c.count })));
+      }
+      setIsLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const colorSwatches = [
     { id: "pink", name: "Blush", hex: "#F4DDD8" },
@@ -44,7 +63,14 @@ export default function ProductListingPage() {
 
   // Filter products
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((item) => {
+    return products.filter((item) => {
+      if (
+        selectedCategory &&
+        selectedCategory !== "ALL" &&
+        item.category.toLowerCase() !== selectedCategory.toLowerCase()
+      ) {
+        return false;
+      }
       if (selectedColor && item.color !== selectedColor) return false;
       if (selectedOccasion && !item.occasions.includes(selectedOccasion as ProductOccasion)) return false;
       if (item.price > maxPrice) return false;
@@ -56,10 +82,10 @@ export default function ProductListingPage() {
       // Default: terlaris
       return b.reviewsCount - a.reviewsCount;
     });
-  }, [selectedColor, selectedOccasion, maxPrice, sortBy]);
+  }, [products, selectedCategory, selectedColor, selectedOccasion, maxPrice, sortBy]);
 
   const resetFilters = () => {
-    setSelectedCategory("Hand Bouquet");
+    setSelectedCategory("ALL");
     setMaxPrice(2000000);
     setSelectedColor(null);
     setSelectedOccasion(null);
@@ -261,7 +287,11 @@ export default function ProductListingPage() {
                   <div className="relative">
                     <select
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
+                      onChange={(e) =>
+                        setSortBy(
+                          e.target.value as "terlaris" | "termurah" | "termahal" | "rating"
+                        )
+                      }
                       className="appearance-none rounded-xl border border-[#E8E1DC] bg-white py-1.5 pl-3 pr-8 text-xs sm:text-sm font-medium text-[#24211F] outline-none focus:border-[#315C4C] cursor-pointer"
                     >
                       <option value="terlaris">Terlaris</option>

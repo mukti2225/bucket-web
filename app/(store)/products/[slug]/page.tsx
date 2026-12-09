@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { 
   Star, 
   Heart, 
@@ -24,26 +24,50 @@ import { formatCurrency } from "@/utils/currency";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
 import { useCart } from "@/context/CartContext";
-import { ProductVariant, ProductAddon } from "@/types";
+import { useFavorites } from "@/hooks/use-favorites";
+import { productService } from "@/services/product.service";
+import { Product, ProductVariant, ProductAddon } from "@/types";
 
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
   const slug = (params?.slug as string) || "sweet-blush";
   const { addItem } = useCart();
+  const { isFavorite, toggleFavorite } = useFavorites();
 
-  // Find product by slug or default to first
-  const product = PRODUCTS.find((p) => p.slug === slug) || PRODUCTS[0];
+  const [product, setProduct] = useState<Product>(
+    () => PRODUCTS.find((p) => p.slug === slug) || PRODUCTS[0]
+  );
+  const [selectedVariantOverride, setSelectedVariantOverride] = useState<ProductVariant | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await productService.getProductBySlug(slug);
+      if (active && res.success && res.data) {
+        setProduct(res.data);
+        setSelectedVariantOverride(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const selectedVariant: ProductVariant =
+    selectedVariantOverride ||
+    product.variants[0] || { id: "default", name: "Regular", price: product.price };
+  const setSelectedVariant = setSelectedVariantOverride;
 
   // Component States
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant>(
-    product.variants[0] || { id: "default", name: "Regular", price: product.price }
-  );
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [floristNote, setFloristNote] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const isWishlisted = isFavorite(product.id);
+  const setIsWishlisted = () => {
+    toggleFavorite(product.id);
+  };
   const [activeTab, setActiveTab] = useState<"komposisi" | "perawatan" | "pengiriman">("komposisi");
 
   // Toggle Add-on
@@ -65,27 +89,31 @@ export default function ProductDetailPage() {
   const totalPrice = unitPrice * quantity;
 
   // Handle Add to Cart
-  const handleAddToCart = () => {
+  const handleAddToCart = (openDrawer = true): boolean => {
     const chosenAddons = selectedAddons
       .map((id) => ADDONS_LIST.find((a) => a.id === id))
       .filter(Boolean) as ProductAddon[];
 
-    addItem({
-      productId: product.id,
-      name: product.name,
-      image: product.images[selectedImageIndex] || product.images[0],
-      variantName: selectedVariant.name,
-      variantPrice: selectedVariant.price,
-      addons: chosenAddons.map((a) => ({ id: a.id, name: a.name, price: a.price })),
-      quantity,
-      floristNote,
-    });
+    return addItem(
+      {
+        productId: product.id,
+        name: product.name,
+        image: product.images[selectedImageIndex] || product.images[0],
+        variantName: selectedVariant.name,
+        variantPrice: selectedVariant.price,
+        addons: chosenAddons.map((a) => ({ id: a.id, name: a.name, price: a.price })),
+        quantity,
+        floristNote,
+      },
+      { openDrawer }
+    );
   };
 
-  // Handle Buy Now -> goes straight to checkout
+  // Handle Buy Now -> goes straight to checkout without opening cart drawer
   const handleBuyNow = () => {
-    handleAddToCart();
-    router.push("/checkout");
+    if (handleAddToCart(false)) {
+      router.push("/checkout");
+    }
   };
 
   return (
@@ -351,7 +379,7 @@ export default function ProductDetailPage() {
                   {/* Primary CTA: Tambah ke Keranjang */}
                   <button
                     type="button"
-                    onClick={handleAddToCart}
+                    onClick={() => handleAddToCart(true)}
                     className="flex-1 flex h-12 items-center justify-center gap-2 rounded-full bg-[#315C4C] px-6 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:bg-[#284C3F] hover:shadow-lg active:scale-95"
                   >
                     <ShoppingBag className="h-4 w-4" />
@@ -364,7 +392,7 @@ export default function ProductDetailPage() {
                   {/* Wishlist toggle */}
                   <button
                     type="button"
-                    onClick={() => setIsWishlisted(!isWishlisted)}
+                    onClick={() => setIsWishlisted()}
                     aria-label="Simpan ke favorit"
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#E8E1DC] bg-white text-[#766F69] shadow-xs transition-colors hover:border-[#C97878] hover:text-[#C97878]"
                   >
@@ -500,7 +528,7 @@ export default function ProductDetailPage() {
             </div>
             <button
               type="button"
-              onClick={handleAddToCart}
+              onClick={() => handleAddToCart(true)}
               className="flex-1 flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#315C4C] text-xs font-bold text-white shadow-sm hover:bg-[#284C3F] active:scale-95 transition"
             >
               <ShoppingBag className="h-4 w-4" />

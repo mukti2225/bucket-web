@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { 
   Heart, 
@@ -18,15 +19,27 @@ import {
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuthStore } from "@/store/auth.store";
+import { useFavorites } from "@/hooks/use-favorites";
 
 export default function Navbar() {
+  const router = useRouter();
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { openCart, totalCount } = useCart();
   const { user, isAuthenticated, logout } = useAuthStore();
-  const [wishlistCount] = useState(2);
+  const { favoriteCount } = useFavorites();
+
+  const handleLogout = async () => {
+    await logout();
+    setAccountDropdownOpen(false);
+    setMobileMenuOpen(false);
+    if (pathname.startsWith("/account") || pathname.startsWith("/admin")) {
+      router.replace("/login");
+    }
+  };
 
   const navLinks = [
     { name: "Bunga", href: "/products" },
@@ -58,11 +71,6 @@ export default function Navbar() {
             <span className="italic font-serif font-light text-[#F4DDD8]">Lebih dari sekadar bunga,</span> untuk setiap cerita berharga. 
             <span className="hidden md:inline ml-2 text-white/70">| Pengiriman Hari yang Sama Tersedia</span>
           </p>
-          <div className="hidden lg:flex items-center gap-3 text-[11px] text-white/80">
-            <Link href="/track-order" className="hover:text-[#F4DDD8] transition-colors">
-              Lacak Pesanan
-            </Link>
-          </div>
         </div>
       </div>
 
@@ -120,9 +128,9 @@ export default function Navbar() {
             className="flex h-9 w-9 items-center justify-center rounded-full text-[#24211F] transition-colors hover:bg-[#F7F3F0] hover:text-[#C97878] relative group"
           >
             <Heart className="h-4 w-4 sm:h-5 sm:w-5 group-hover:scale-110 transition-transform" />
-            {wishlistCount > 0 && (
+            {favoriteCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#C97878] text-[10px] font-bold text-white shadow-xs">
-                {wishlistCount}
+                {favoriteCount}
               </span>
             )}
           </Link>
@@ -254,10 +262,7 @@ export default function Navbar() {
                       <div className="pt-1.5 mt-1.5 border-t border-[#E8E1DC]">
                         <button
                           type="button"
-                          onClick={() => {
-                            logout();
-                            setAccountDropdownOpen(false);
-                          }}
+                          onClick={handleLogout}
                           className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#B84A4A] hover:bg-[#B84A4A]/10 transition cursor-pointer"
                         >
                           <LogOut className="h-4 w-4" />
@@ -312,34 +317,57 @@ export default function Navbar() {
               </Link>
             ))}
             <div className="pt-3 border-t border-[#E8E1DC]/80 flex flex-col gap-2">
-              <Link
-                href="/account"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-semibold text-[#315C4C] px-3 py-1.5 hover:bg-[#F7F3F0] rounded-lg"
-              >
-                Akun Saya
-              </Link>
-              <Link
-                href="/account/orders"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-[#766F69] px-3 py-1.5 hover:text-[#315C4C]"
-              >
-                Pesanan Saya
-              </Link>
-              <Link
-                href="/track-order"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-[#766F69] px-3 py-1.5 hover:text-[#315C4C]"
-              >
-                Lacak Status Pesanan
-              </Link>
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-[#766F69] px-3 py-1.5 hover:text-[#315C4C]"
-              >
-                Admin Portal
-              </Link>
+              {isAuthenticated && user ? (
+                <>
+                  <Link
+                    href="/account"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-sm font-semibold text-[#315C4C] px-3 py-1.5 hover:bg-[#F7F3F0] rounded-lg"
+                  >
+                    Akun Saya
+                  </Link>
+                  <Link
+                    href="/account/orders"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-sm font-medium text-[#766F69] px-3 py-1.5 hover:text-[#315C4C]"
+                  >
+                    Pesanan Saya
+                  </Link>
+                  {user.role === "ADMIN" && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="text-sm font-medium text-[#315C4C] px-3 py-1.5 hover:bg-[#F7F3F0] rounded-lg"
+                    >
+                      Admin Portal
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-left text-sm font-medium text-[#B84A4A] px-3 py-1.5 hover:bg-[#B84A4A]/10 rounded-lg cursor-pointer"
+                  >
+                    Keluar dari Akun
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-sm font-semibold text-[#315C4C] px-3 py-1.5 hover:bg-[#F7F3F0] rounded-lg"
+                  >
+                    Masuk
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-sm font-medium text-[#24211F] px-3 py-1.5 hover:bg-[#F7F3F0] rounded-lg"
+                  >
+                    Daftar Akun Baru
+                  </Link>
+                </>
+              )}
             </div>
           </nav>
         </div>

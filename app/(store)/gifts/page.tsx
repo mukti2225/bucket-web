@@ -169,7 +169,7 @@ export default function GiftsPage() {
     : individualGifts.filter((g) => g.category === selectedCategory);
 
   const handleAddToCart = (gift: GiftItem) => {
-    addItem({
+    const added = addItem({
       productId: gift.id,
       name: gift.name,
       image: gift.image,
@@ -179,14 +179,16 @@ export default function GiftsPage() {
       quantity: 1,
     });
 
-    setAddedItemIds((prev) => ({ ...prev, [gift.id]: true }));
-    setTimeout(() => {
-      setAddedItemIds((prev) => ({ ...prev, [gift.id]: false }));
-    }, 1500);
+    if (added) {
+      setAddedItemIds((prev) => ({ ...prev, [gift.id]: true }));
+      setTimeout(() => {
+        setAddedItemIds((prev) => ({ ...prev, [gift.id]: false }));
+      }, 1500);
+    }
   };
 
   const handleAddBundleToCart = (bundle: GiftBundle) => {
-    addItem({
+    const added = addItem({
       productId: bundle.id,
       name: bundle.name,
       image: bundle.image,
@@ -196,10 +198,12 @@ export default function GiftsPage() {
       quantity: 1,
     });
 
-    setAddedItemIds((prev) => ({ ...prev, [bundle.id]: true }));
-    setTimeout(() => {
-      setAddedItemIds((prev) => ({ ...prev, [bundle.id]: false }));
-    }, 1500);
+    if (added) {
+      setAddedItemIds((prev) => ({ ...prev, [bundle.id]: true }));
+      setTimeout(() => {
+        setAddedItemIds((prev) => ({ ...prev, [bundle.id]: false }));
+      }, 1500);
+    }
   };
 
   const faqs = [

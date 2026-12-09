@@ -1,32 +1,25 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Sparkles, Check } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Sparkles, Check, AlertCircle } from "lucide-react";
 import { formatCurrency } from "@/utils/currency";
-import { PRODUCTS, ADDONS_LIST } from "@/data/products";
+import { useAuthStore } from "@/store/auth.store";
+import { CartLineItem, useCartStore } from "@/store/cart.store";
 
-export interface CartLineItem {
-  id: string;
-  productId: string;
-  name: string;
-  image: string;
-  variantName: string;
-  variantPrice: number;
-  addons: { id: string; name: string; price: number }[];
-  quantity: number;
-  floristNote?: string;
-}
+export type { CartLineItem };
 
 interface CartContextType {
   items: CartLineItem[];
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (item: Omit<CartLineItem, "id">) => void;
+  addItem: (item: Omit<CartLineItem, "id">, options?: { openDrawer?: boolean }) => boolean;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, delta: number) => void;
+  clearCart: () => void;
   totalAmount: number;
   totalCount: number;
 }
@@ -34,57 +27,62 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  // Prepopulate with Sweet Blush matching reference mockup
-  const [items, setItems] = useState<CartLineItem[]>([
-    {
-      id: "cart-item-1",
-      productId: "prod-1",
-      name: "Sweet Blush",
-      image: PRODUCTS[0].images[0],
-      variantName: "Regular",
-      variantPrice: 599000,
-      addons: [
-        { id: "addon-card", name: "Kartu Ucapan Premium", price: 10000 },
-      ],
-      quantity: 1,
-    },
-  ]);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, isAuthenticated } = useAuthStore();
+  const userId = isAuthenticated && user ? user.id : null;
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const {
+    items,
+    isOpen,
+    openCart,
+    closeCart,
+    addItem: addStoreItem,
+    removeItem: removeStoreItem,
+    updateQuantity: updateStoreQuantity,
+    clearCart: clearStoreCart,
+  } = useCartStore();
 
-  const openCart = () => setIsOpen(true);
-  const closeCart = () => setIsOpen(false);
+  const [toast, setToast] = useState<{ message: string; type: "success" | "warning" } | null>(null);
 
-  const addItem = (newItem: Omit<CartLineItem, "id">) => {
-    const id = `cart-${Date.now()}`;
-    setItems((prev) => [...prev, { ...newItem, id }]);
-    setToastMessage(`${newItem.name} ditambahkan ke keranjang`);
-    setIsOpen(true);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showToast = useCallback((message: string, type: "success" | "warning" = "success") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  const addItem = (
+    newItem: Omit<CartLineItem, "id">,
+    options?: { openDrawer?: boolean }
+  ): boolean => {
+    if (!userId) {
+      showToast("Silakan masuk terlebih dahulu untuk menambahkan ke keranjang.", "warning");
+      router.push(`/login?redirect=${encodeURIComponent(pathname || "/")}`);
+      return false;
+    }
+
+    void addStoreItem(userId, newItem, options);
+    if (options?.openDrawer !== false) {
+      showToast(`${newItem.name} ditambahkan ke keranjang`, "success");
+    }
+    return true;
   };
 
   const removeItem = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    removeStoreItem(userId, id);
   };
 
   const updateQuantity = (id: string, delta: number) => {
-    setItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.id === id) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartLineItem[]
-    );
+    updateStoreQuantity(userId, id, delta);
   };
 
-  const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const clearCart = () => {
+    clearStoreCart(userId);
+  };
 
-  const totalAmount = items.reduce((sum, item) => {
+  const visibleItems = userId ? items : [];
+  const totalCount = visibleItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  const totalAmount = visibleItems.reduce((sum, item) => {
     const addonsSum = item.addons.reduce((aSum, a) => aSum + a.price, 0);
     return sum + (item.variantPrice + addonsSum) * item.quantity;
   }, 0);
@@ -92,13 +90,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   return (
     <CartContext.Provider
       value={{
-        items,
+        items: visibleItems,
         isOpen,
         openCart,
         closeCart,
         addItem,
         removeItem,
         updateQuantity,
+        clearCart,
         totalAmount,
         totalCount,
       }}
@@ -106,10 +105,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       {/* Floating Notification Toast */}
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 rounded-2xl bg-[#315C4C] px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in fade-in slide-in-from-top-4 duration-300">
-          <Check className="h-4 w-4 text-[#F4DDD8]" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div
+          className={`fixed top-20 right-6 z-50 flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in fade-in slide-in-from-top-4 duration-300 ${
+            toast.type === "warning" ? "bg-[#C58A32]" : "bg-[#315C4C]"
+          }`}
+        >
+          {toast.type === "warning" ? (
+            <AlertCircle className="h-4 w-4 text-white shrink-0" />
+          ) : (
+            <Check className="h-4 w-4 text-[#F4DDD8] shrink-0" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -154,7 +161,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
             {/* Cart Items List */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {items.length === 0 ? (
+              {visibleItems.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center py-12">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F7F3F0] text-[#766F69] mb-3">
                     <ShoppingBag className="h-8 w-8 stroke-[1.5]" />
@@ -163,17 +170,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                     Keranjang Kamu Masih Kosong
                   </h3>
                   <p className="mt-1 text-xs text-[#766F69] max-w-xs">
-                    Temukan karangan bunga segar yang siap menyempurnakan hari istimewamu.
+                    {userId
+                      ? "Temukan karangan bunga segar yang siap menyempurnakan hari istimewamu."
+                      : "Masuk ke akun Anda untuk menambahkan rangkaian bunga ke keranjang."}
                   </p>
-                  <button
-                    onClick={closeCart}
-                    className="mt-5 rounded-full bg-[#315C4C] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#284C3F]"
-                  >
-                    Lihat Koleksi Bunga
-                  </button>
+                  {userId ? (
+                    <button
+                      onClick={closeCart}
+                      className="mt-5 rounded-full bg-[#315C4C] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#284C3F]"
+                    >
+                      Lihat Koleksi Bunga
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
+                      onClick={closeCart}
+                      className="mt-5 rounded-full bg-[#315C4C] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#284C3F]"
+                    >
+                      Masuk ke Akun
+                    </Link>
+                  )}
                 </div>
               ) : (
-                items.map((item) => {
+                visibleItems.map((item) => {
                   const lineTotal =
                     (item.variantPrice +
                       item.addons.reduce((sum, a) => sum + a.price, 0)) *
@@ -248,7 +267,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Footer & Checkout Button */}
-            {items.length > 0 && (
+            {visibleItems.length > 0 && (
               <div className="border-t border-[#E8E1DC] bg-white p-5 space-y-3">
                 <div className="flex items-center justify-between text-xs text-[#766F69]">
                   <span>Subtotal</span>

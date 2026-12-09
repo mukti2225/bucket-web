@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { recipientService } from "@/services/recipient.service";
 import Link from "next/link";
 import { 
   Users, 
@@ -20,64 +21,20 @@ import {
 import { Recipient } from "@/types";
 
 export default function AccountRecipientsPage() {
-  const [recipients, setRecipients] = useState<Recipient[]>([
-    {
-      id: "rec-1",
-      name: "Cantika Budi Santosa",
-      phone: "0812-3456-7890",
-      relationship: "Pasangan",
-      address: "Jl. Melati No. 10, Kebayoran Baru, Jakarta Selatan",
-      city: "Jakarta Selatan",
-      postalCode: "12140",
-      notes: "Suka mawar baby pink, wangi segar lavender, tidak suka wrapping mencolok.",
-      importantDates: [
-        {
-          id: "d-1",
-          title: "Ulang Tahun Cantika",
-          date: "16 Juni",
-          occasion: "Ulang Tahun",
-          recipientName: "Cantika Budi Santosa",
-        },
-        {
-          id: "d-2",
-          title: "Anniversary Hubungan",
-          date: "24 September",
-          occasion: "Anniversary",
-          recipientName: "Cantika Budi Santosa",
-        },
-      ],
-    },
-    {
-      id: "rec-2",
-      name: "Siti Aminah",
-      phone: "0813-8888-7777",
-      relationship: "Ibu",
-      address: "Jl. Dahlia Blok C3 No. 12, Tebet, Jakarta Selatan",
-      city: "Jakarta Selatan",
-      postalCode: "12810",
-      notes: "Lebih menyukai bunga lily putih bersih atau anggrek anggun.",
-      importantDates: [
-        {
-          id: "d-3",
-          title: "Ulang Tahun Ibu",
-          date: "12 Oktober",
-          occasion: "Ulang Tahun",
-          recipientName: "Siti Aminah",
-        },
-      ],
-    },
-    {
-      id: "rec-3",
-      name: "Rian Pratama",
-      phone: "0818-1234-5678",
-      relationship: "Sahabat",
-      address: "Apartemen Sudirman Park Tower B Lt 18, Jakarta Pusat",
-      city: "Jakarta Pusat",
-      postalCode: "10220",
-      notes: "Pilihan terbaik buket bunga matahari segar atau standing flower peresmian.",
-      importantDates: [],
-    },
-  ]);
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await recipientService.getRecipients();
+      if (active && res.success && Array.isArray(res.data)) {
+        setRecipients(res.data);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [selectedFilter, setSelectedFilter] = useState<string>("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -120,46 +77,48 @@ export default function AccountRecipientsPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !phone) return;
 
     if (editingId) {
-      setRecipients((prev) =>
-        prev.map((r) => {
-          if (r.id === editingId) {
-            return {
-              ...r,
-              name,
-              phone,
-              relationship,
-              address,
-              city,
-              notes,
-            };
-          }
-          return r;
-        })
-      );
-    } else {
-      const newRec: Recipient = {
-        id: `rec-${Date.now()}`,
+      const res = await recipientService.updateRecipient(editingId, {
         name,
         phone,
         relationship,
         address,
         city,
         notes,
-        importantDates: [],
-      };
-      setRecipients((prev) => [newRec, ...prev]);
+      });
+      if (res.success && res.data) {
+        const updated = res.data;
+        setRecipients((prev) =>
+          prev.map((r) => (r.id === editingId ? updated : r))
+        );
+      }
+    } else {
+      const res = await recipientService.addRecipient({
+        name,
+        phone,
+        relationship,
+        address,
+        city,
+        notes,
+      });
+      if (res.success && res.data) {
+        const newRec = res.data;
+        setRecipients((prev) => [newRec, ...prev]);
+      }
     }
 
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    setRecipients((prev) => prev.filter((r) => r.id !== id));
+  const handleDelete = async (id: string) => {
+    const res = await recipientService.deleteRecipient(id);
+    if (res.success) {
+      setRecipients((prev) => prev.filter((r) => r.id !== id));
+    }
   };
 
   const filteredRecipients = recipients.filter((r) => {

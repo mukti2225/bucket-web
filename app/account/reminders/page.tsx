@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { reminderService } from "@/services/reminder.service";
 import Link from "next/link";
 import { 
   Calendar, 
@@ -29,42 +30,52 @@ interface ReminderItem {
   recommendation: string;
 }
 
+function toReminderItem(item: {
+  id: string;
+  date: string;
+  title: string;
+  recipientName: string;
+  relationship?: string;
+  occasion: string;
+}): ReminderItem {
+  const dateObj = new Date(item.date);
+  const isValidDate = !Number.isNaN(dateObj.getTime());
+  const months = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+  const dayMonth = isValidDate
+    ? `${dateObj.getDate()} ${months[dateObj.getMonth()]}`
+    : item.date.slice(0, 6).toUpperCase();
+  const daysRemaining = isValidDate
+    ? Math.max(0, Math.ceil((dateObj.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : 0;
+
+  return {
+    id: item.id,
+    dayMonth,
+    dateRaw: item.date,
+    title: item.title,
+    recipientName: item.recipientName,
+    relationship: item.relationship || "Lainnya",
+    daysRemaining,
+    occasion: item.occasion,
+    recommendation: "Buket Bunga Segar Pilihan Florist",
+  };
+}
+
 export default function AccountRemindersPage() {
-  const [reminders, setReminders] = useState<ReminderItem[]>([
-    {
-      id: "rem-1",
-      dayMonth: "16 JUN",
-      dateRaw: "2025-06-16",
-      title: "Ulang Tahun Cantika",
-      recipientName: "Cantika Budi Santosa",
-      relationship: "Pasangan",
-      daysRemaining: 7,
-      occasion: "Ulang Tahun",
-      recommendation: "Buket Mawar Pink Sweet Blush atau Rosy Dream",
-    },
-    {
-      id: "rem-2",
-      dayMonth: "24 SEP",
-      dateRaw: "2025-09-24",
-      title: "Anniversary Pacaran",
-      recipientName: "Cantika Budi Santosa",
-      relationship: "Pasangan",
-      daysRemaining: 107,
-      occasion: "Anniversary",
-      recommendation: "Red Romance 20 Tangkai Mawar Beludru",
-    },
-    {
-      id: "rem-3",
-      dayMonth: "12 OKT",
-      dateRaw: "2025-10-12",
-      title: "Ulang Tahun Ibu",
-      recipientName: "Siti Aminah",
-      relationship: "Ibu",
-      daysRemaining: 125,
-      occasion: "Ulang Tahun",
-      recommendation: "Buket White Serenade Casablanca Lily",
-    },
-  ]);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await reminderService.getImportantDates();
+      if (active && res.success && Array.isArray(res.data)) {
+        setReminders(res.data.map(toReminderItem));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -96,53 +107,39 @@ export default function AccountRemindersPage() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !recipientName) return;
 
-    const dateObj = new Date(date);
-    const day = dateObj.getDate();
-    const months = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
-    const monthStr = months[dateObj.getMonth()];
-    const dayMonth = `${day} ${monthStr}`;
-
     if (editingId) {
+      await reminderService.deleteImportantDate(editingId);
+    }
+
+    const res = await reminderService.addImportantDate({
+      title,
+      recipientName,
+      relationship,
+      occasion,
+      date,
+    });
+
+    if (res.success && res.data) {
+      const saved = toReminderItem(res.data);
       setReminders((prev) =>
-        prev.map((r) => {
-          if (r.id === editingId) {
-            return {
-              ...r,
-              title,
-              recipientName,
-              relationship,
-              occasion,
-              dateRaw: date,
-              dayMonth,
-            };
-          }
-          return r;
-        })
+        editingId
+          ? prev.map((r) => (r.id === editingId ? saved : r))
+          : [saved, ...prev]
       );
-    } else {
-      const newRem: ReminderItem = {
-        id: `rem-${Date.now()}`,
-        title,
-        recipientName,
-        relationship,
-        occasion,
-        dateRaw: date,
-        dayMonth,
-        daysRemaining: 30,
-        recommendation: "Buket Bunga Segar Pilihan Florist",
-      };
-      setReminders((prev) => [newRem, ...prev]);
     }
 
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    setReminders((prev) => prev.filter((r) => r.id !== id));
+  const handleDelete = async (id: string) => {
+    const res = await reminderService.deleteImportantDate(id);
+    if (res.success) {
+      setReminders((prev) => prev.filter((r) => r.id !== id));
+    }
   };
 
   return (

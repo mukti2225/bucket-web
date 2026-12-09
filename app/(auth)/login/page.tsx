@@ -1,44 +1,65 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, Sparkles, Lock, Mail, CheckCircle2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/auth.store";
+import { extractZodFieldErrors, loginSchema } from "@/lib/validation/auth";
 
-export default function LoginPage() {
+function getSafeRedirectPath(rawRedirect: string | null, role?: "CUSTOMER" | "ADMIN"): string {
+  if (rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")) {
+    return rawRedirect;
+  }
+  return role === "ADMIN" ? "/admin" : "/account";
+}
+
+function LoginFormContent() {
   const router = useRouter();
-  const { login } = useAuthStore();
-  const [email, setEmail] = useState("budi.santoso@example.com");
-  const [password, setPassword] = useState("password123");
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get("redirect");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { user, isAuthenticated, isHydrated, login } = useAuthStore();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isHydrated && isAuthenticated && user) {
+      router.replace(getSafeRedirectPath(redirectParam, user.role));
+    }
+  }, [isHydrated, isAuthenticated, user, redirectParam, router]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError("Silakan isi email dan kata sandi.");
+    setFormError(null);
+    setFieldErrors({});
+
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setFieldErrors(extractZodFieldErrors(parsed.error));
       return;
     }
-    setError(null);
-    setIsLoading(true);
 
-    setTimeout(() => {
-      login(email, "CUSTOMER");
-      setIsLoading(false);
-      router.push("/account");
-    }, 700);
-  };
+    setIsSubmitting(true);
+    const res = await login(parsed.data);
+    setIsSubmitting(false);
 
-  const handleAdminQuickLogin = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      login("admin@floretta.id", "ADMIN");
-      setIsLoading(false);
-      router.push("/admin");
-    }, 500);
+    if (!res.success || !res.data?.user) {
+      if (res.error?.fields) {
+        setFieldErrors(res.error.fields);
+      }
+      setFormError(
+        res.error?.message || "Gagal masuk. Periksa kembali email dan kata sandi Anda."
+      );
+      return;
+    }
+
+    router.replace(getSafeRedirectPath(redirectParam, res.data.user.role));
   };
 
   return (
@@ -79,10 +100,13 @@ export default function LoginPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-2xl border border-[#E8E1DC] bg-white p-8 shadow-sm sm:px-10">
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            {error && (
-              <div className="rounded-xl bg-[#B84A4A]/10 border border-[#B84A4A]/20 p-3 text-xs text-[#B84A4A]">
-                {error}
+          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-[#B84A4A]/10 border border-[#B84A4A]/20 p-3 text-xs text-[#B84A4A]"
+              >
+                {formError}
               </div>
             )}
 
@@ -90,14 +114,19 @@ export default function LoginPage() {
               label="Alamat Email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
+              error={fieldErrors.email}
             />
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[#24211F]">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-semibold text-[#24211F]"
+                >
                   Kata Sandi <span className="text-[#B84A4A]">*</span>
                 </label>
                 <Link
@@ -108,11 +137,14 @@ export default function LoginPage() {
                 </Link>
               </div>
               <Input
+                id="login-password"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
+                error={fieldErrors.password}
               />
             </div>
 
@@ -121,39 +153,11 @@ export default function LoginPage() {
               variant="primary"
               size="lg"
               className="w-full"
-              isLoading={isLoading}
+              isLoading={isSubmitting}
             >
               Masuk Sekarang
             </Button>
           </form>
-
-          {/* Quick Demo Access Bar */}
-          <div className="mt-6 border-t border-[#E8E1DC] pt-5">
-            <p className="text-center text-xs font-medium text-[#766F69] mb-3">
-              Akses Cepat Pengujian:
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  login("budi.santoso@example.com", "CUSTOMER");
-                  router.push("/account");
-                }}
-              >
-                Login Customer
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleAdminQuickLogin}
-              >
-                Login Admin
-              </Button>
-            </div>
-          </div>
 
           <div className="mt-6 text-center text-xs text-[#766F69]">
             Belum memiliki akun?{" "}
@@ -167,5 +171,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FFFDFC] text-xs text-[#766F69]">
+          Memuat halaman masuk...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

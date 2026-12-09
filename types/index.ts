@@ -119,6 +119,8 @@ export interface User {
   phone: string;
   role: "CUSTOMER" | "ADMIN";
   avatarUrl?: string;
+  birthDate?: string;
+  gender?: "L" | "P";
 }
 
 export interface ImportantDate {

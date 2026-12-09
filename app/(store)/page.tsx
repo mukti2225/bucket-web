@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { 
   ArrowRight, 
   Sparkles, 
@@ -21,14 +21,15 @@ import { PRODUCTS } from "@/data/products";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
 import { useCart } from "@/context/CartContext";
+import { useFavorites } from "@/hooks/use-favorites";
+import { productService } from "@/services/product.service";
+import { formatCurrency } from "@/utils/currency";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<string>("Semua");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const { addItem } = useCart();
-  const [wishlist, setWishlist] = useState<Record<string, boolean>>({
-    "prod-1": true,
-  });
+  const { isFavorite, toggleFavorite } = useFavorites();
 
   const filterTabs = [
     "Semua",
@@ -125,11 +126,42 @@ export default function HomePage() {
     },
   ];
 
+  const [dbBouquets, setDbBouquets] = useState<typeof featuredBouquets | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await productService.getProducts();
+      if (active && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        setDbBouquets(
+          res.data.slice(0, 8).map((p) => ({
+            id: p.id,
+            slug: p.slug,
+            name: p.name,
+            price: p.price,
+            priceFormatted: formatCurrency(p.price),
+            rating: p.rating.toFixed(1),
+            reviews: String(p.reviewsCount),
+            badge: p.badge,
+            image: p.images[0] || "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=800&q=85",
+            category: p.category,
+            occasions: p.occasions,
+          }))
+        );
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeBouquets = dbBouquets ?? featuredBouquets;
+
   // Filter products based on active tab
   const displayedProducts =
     activeTab === "Semua"
-      ? featuredBouquets
-      : featuredBouquets.filter(
+      ? activeBouquets
+      : activeBouquets.filter(
           (p) =>
             p.category.toLowerCase() === activeTab.toLowerCase() ||
             p.occasions.some((occ) => occ.toLowerCase() === activeTab.toLowerCase())
@@ -181,7 +213,7 @@ export default function HomePage() {
   const toggleWishlist = (id: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
+    toggleFavorite(id);
   };
 
   return (
@@ -473,7 +505,7 @@ export default function HomePage() {
                       >
                         <Heart
                           className={`h-4 w-4 transition-colors ${
-                            wishlist[p.id] ? "fill-[#C97878] text-[#C97878]" : "text-[#9CA3AF]"
+                            isFavorite(p.id) ? "fill-[#C97878] text-[#C97878]" : "text-[#9CA3AF]"
                           }`}
                         />
                       </button>

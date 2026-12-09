@@ -1,21 +1,29 @@
 "use client";
 
-import { useState } from "react";
-import { Users, Search, Phone, Mail, ShoppingBag } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Search, Phone, Mail } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/utils/currency";
+import { AdminCustomer, adminService } from "@/services/admin.service";
 
 export default function AdminCustomersPage() {
-  const [customers] = useState([
-    { id: "c-1", name: "Budi Santoso", email: "budi.santoso@example.com", phone: "0812-3456-7890", ordersCount: 3, totalSpend: 1980000, lastOrder: "16 Jun 2025" },
-    { id: "c-2", name: "Siti Rahma", email: "siti.rahma@example.com", phone: "0813-9999-8888", ordersCount: 2, totalSpend: 1450000, lastOrder: "16 Jun 2025" },
-    { id: "c-3", name: "Andi Pratama", email: "andi.pratama@example.com", phone: "0811-2222-3333", ordersCount: 5, totalSpend: 3820000, lastOrder: "16 Jun 2025" },
-    { id: "c-4", name: "Dewi Lestari", email: "dewi.lestari@example.com", phone: "0812-7777-6666", ordersCount: 4, totalSpend: 2600000, lastOrder: "16 Jun 2025" },
-    { id: "c-5", name: "Priska Anindya", email: "priska.a@example.com", phone: "0812-5555-4444", ordersCount: 1, totalSpend: 599000, lastOrder: "10 Jun 2025" },
-  ]);
-
+  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await adminService.getCustomers();
+      if (active && res.success && Array.isArray(res.data)) {
+        setCustomers(res.data);
+      }
+      if (active) setIsLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered = customers.filter(
     (c) =>
@@ -31,7 +39,7 @@ export default function AdminCustomersPage() {
           Data Pelanggan
         </h1>
         <p className="text-xs text-[#766F69] mt-0.5">
-          Daftar akun pembeli, riwayat total belanja, dan aktivitas pemesanan terakhir.
+          Daftar akun pembeli terdaftar, riwayat total belanja, dan aktivitas pemesanan terakhir.
         </p>
       </div>
 
@@ -60,28 +68,49 @@ export default function AdminCustomersPage() {
                 <th className="px-5 py-3.5">Pesanan Terakhir</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E1DC] bg-white">
-              {filtered.map((c) => (
-                <tr key={c.id} className="hover:bg-[#F7F3F0]/40 transition">
-                  <td className="px-5 py-4">
-                    <p className="font-semibold text-[#24211F]">{c.name}</p>
-                    <p className="text-[11px] text-[#766F69]">ID: {c.id}</p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <p className="text-[#24211F]">{c.email}</p>
-                    <p className="text-[11px] text-[#766F69]">{c.phone}</p>
-                  </td>
-                  <td className="px-5 py-4 font-medium text-[#24211F]">
-                    {c.ordersCount} Pesanan
-                  </td>
-                  <td className="px-5 py-4 font-semibold text-[#315C4C]">
-                    {formatCurrency(c.totalSpend)}
-                  </td>
-                  <td className="px-5 py-4 text-[#766F69]">
-                    {c.lastOrder}
+            <tbody className="divide-y divide-[#E8E1DC]">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-[#766F69]">
+                    Memuat data pelanggan dari database...
                   </td>
                 </tr>
-              ))}
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-[#766F69]">
+                    Belum ada pelanggan terdaftar.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((c) => (
+                  <tr key={c.id} className="hover:bg-[#F7F3F0]/30 transition">
+                    <td className="px-5 py-3.5 font-semibold text-[#24211F]">
+                      {c.name}
+                    </td>
+                    <td className="px-5 py-3.5 text-[#766F69] space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <Mail className="h-3 w-3" />
+                        <span>{c.email}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="h-3 w-3" />
+                        <span>{c.phone || "-"}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 font-medium">
+                      {c.ordersCount} Pesanan
+                    </td>
+                    <td className="px-5 py-3.5 font-semibold text-[#315C4C]">
+                      {formatCurrency(c.totalSpend)}
+                    </td>
+                    <td className="px-5 py-3.5 text-[#766F69]">
+                      {c.lastOrder
+                        ? new Date(c.lastOrder).toLocaleDateString("id-ID")
+                        : "-"}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

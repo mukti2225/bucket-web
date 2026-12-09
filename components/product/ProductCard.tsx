@@ -7,6 +7,7 @@ import { Heart, Star, ShoppingBag, Check } from "lucide-react";
 import { Product } from "@/types";
 import { formatCurrency } from "@/utils/currency";
 import { useCart } from "@/context/CartContext";
+import { useFavorites } from "@/hooks/use-favorites";
 
 interface ProductCardProps {
   product: Product;
@@ -14,15 +15,16 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, priority = false }: ProductCardProps) {
-  const [isWishlisted, setIsWishlisted] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const { addItem } = useCart();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const isWishlisted = isFavorite(product.id);
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
-    addItem({
+    const added = addItem({
       productId: product.id,
       name: product.name,
       image: product.images[0],
@@ -32,8 +34,10 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
       quantity: 1,
     });
 
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1500);
+    if (added) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 1500);
+    }
   };
 
   return (
@@ -63,7 +67,8 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
           type="button"
           onClick={(e) => {
             e.preventDefault();
-            setIsWishlisted(!isWishlisted);
+            e.stopPropagation();
+            toggleFavorite(product.id);
           }}
           aria-label="Simpan ke favorit"
           className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#766F69] backdrop-blur-xs transition-all duration-200 hover:bg-white hover:text-[#C97878] hover:scale-110 shadow-xs"

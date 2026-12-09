@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { RecipientInfo, DeliverySchedule, GiftMessage } from "@/types";
+import { CartLineItem } from "@/store/cart.store";
 
 interface CheckoutDraftState {
   step: 1 | 2 | 3 | 4;
@@ -10,6 +11,7 @@ interface CheckoutDraftState {
   delivery: DeliverySchedule;
   messageCard: GiftMessage;
   paymentMethod: string;
+  checkoutItems: CartLineItem[];
   orderNotes?: string;
   setStep: (step: 1 | 2 | 3 | 4) => void;
   updateSender: (sender: { name: string; phone: string; email: string }) => void;
@@ -17,40 +19,41 @@ interface CheckoutDraftState {
   updateDelivery: (delivery: Partial<DeliverySchedule>) => void;
   updateMessageCard: (messageCard: Partial<GiftMessage>) => void;
   setPaymentMethod: (method: string) => void;
+  setCheckoutItems: (items: CartLineItem[]) => void;
   resetCheckout: () => void;
 }
 
-const DEFAULT_RECIPIENT: RecipientInfo = {
-  name: "Cantika Budi Santosa",
-  phone: "0812-3456-7890",
-  relationship: "Pasangan",
-  address: "Jl. Melati No. 10, Kebayoran Baru",
-  city: "Jakarta Selatan",
-  postalCode: "12140",
-  deliveryNotes: "Titipkan ke security jika penerima sedang keluar.",
+const EMPTY_RECIPIENT: RecipientInfo = {
+  name: "",
+  phone: "",
+  relationship: "",
+  address: "",
+  city: "",
+  postalCode: "",
+  deliveryNotes: "",
 };
 
-const DEFAULT_DELIVERY: DeliverySchedule = {
-  date: "Sen, 16 Jun 2025",
-  timeSlot: "13.00 - 16.00 (Slot Siang)",
+const EMPTY_DELIVERY: DeliverySchedule = {
+  date: "",
+  timeSlot: "13.00 - 16.00",
 };
 
-const DEFAULT_MESSAGE: GiftMessage = {
-  to: "Cantika",
-  from: "Budi",
-  content:
-    "Selamat ulang tahun yang terindah untukmu! Semoga harimu seharum dan seindah bunga-bunga ini.",
+const EMPTY_MESSAGE: GiftMessage = {
+  to: "",
+  from: "",
+  content: "",
 };
 
 export const useCheckoutStore = create<CheckoutDraftState>((set) => ({
   step: 1,
-  senderName: "Budi Santoso",
-  senderPhone: "0812-3456-7890",
-  senderEmail: "budi.santoso@example.com",
-  recipient: DEFAULT_RECIPIENT,
-  delivery: DEFAULT_DELIVERY,
-  messageCard: DEFAULT_MESSAGE,
+  senderName: "",
+  senderPhone: "",
+  senderEmail: "",
+  recipient: EMPTY_RECIPIENT,
+  delivery: EMPTY_DELIVERY,
+  messageCard: EMPTY_MESSAGE,
   paymentMethod: "qris",
+  checkoutItems: [],
   orderNotes: "",
   setStep: (step) => set({ step }),
   updateSender: (sender) =>
@@ -72,9 +75,14 @@ export const useCheckoutStore = create<CheckoutDraftState>((set) => ({
       messageCard: { ...state.messageCard, ...messageCard },
     })),
   setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
+  setCheckoutItems: (checkoutItems) => set({ checkoutItems }),
   resetCheckout: () =>
     set({
       step: 1,
+      recipient: EMPTY_RECIPIENT,
+      delivery: EMPTY_DELIVERY,
+      messageCard: EMPTY_MESSAGE,
       paymentMethod: "qris",
+      checkoutItems: [],
     }),
 }));

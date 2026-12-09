@@ -1,63 +1,56 @@
 import { api } from "./api";
 import { Product, ApiResponse } from "@/types";
-import { PRODUCTS } from "@/data/products";
 
 export interface ProductQuery {
   category?: string;
   occasion?: string;
   search?: string;
-  minPrice?: number;
-  maxPrice?: number;
+}
+
+export interface ProductInput {
+  name: string;
+  category: string;
+  price: number;
+  originalPrice?: number | null;
+  badge?: string | null;
+  shortDescription?: string;
+  description?: string;
+  flowerComposition?: string[];
+  images?: string[];
+  color?: string;
+  colorName?: string;
+  occasions?: string[];
+  stock: number;
+  isFreshGuarantee?: boolean;
+  sameDayDelivery?: boolean;
 }
 
 export const productService = {
   async getProducts(params?: ProductQuery): Promise<ApiResponse<Product[]>> {
-    const res = await api.get<Product[]>("/products");
-    if (res.success && res.data) {
-      return res;
-    }
-
-    // Local fallback when backend API is offline
-    let filtered = [...PRODUCTS];
-    if (params?.category) {
-      filtered = filtered.filter(
-        (p) => p.category.toLowerCase() === params.category?.toLowerCase()
-      );
-    }
-    if (params?.occasion) {
-      filtered = filtered.filter((p) =>
-        p.occasions.some(
-          (occ) => occ.toLowerCase() === params.occasion?.toLowerCase()
-        )
-      );
-    }
-    if (params?.search) {
-      const q = params.search.toLowerCase();
-      filtered = filtered.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.shortDescription.toLowerCase().includes(q) ||
-          p.flowerComposition.some((f) => f.toLowerCase().includes(q))
-      );
-    }
-
-    return {
-      success: true,
-      data: filtered,
-    };
+    const sp = new URLSearchParams();
+    if (params?.category) sp.set("category", params.category);
+    if (params?.occasion) sp.set("occasion", params.occasion);
+    if (params?.search) sp.set("search", params.search);
+    const qs = sp.toString();
+    return api.get<Product[]>(`/products${qs ? `?${qs}` : ""}`);
   },
 
   async getProductBySlug(slug: string): Promise<ApiResponse<Product | null>> {
-    const res = await api.get<Product>(`/products/${slug}`);
-    if (res.success && res.data) {
-      return res;
-    }
+    return api.get<Product>(`/products/${encodeURIComponent(slug)}`);
+  },
 
-    const found = PRODUCTS.find((p) => p.slug === slug) || null;
-    return {
-      success: !!found,
-      data: found,
-      error: found ? undefined : { code: "NOT_FOUND", message: "Produk tidak ditemukan" },
-    };
+  async createProduct(payload: ProductInput): Promise<ApiResponse<Product>> {
+    return api.post<Product>("/products", payload);
+  },
+
+  async updateProduct(
+    id: string,
+    payload: Partial<ProductInput>
+  ): Promise<ApiResponse<Product>> {
+    return api.patch<Product>("/products", { id, ...payload });
+  },
+
+  async deleteProduct(id: string): Promise<ApiResponse<boolean>> {
+    return api.delete<boolean>(`/products?id=${encodeURIComponent(id)}`);
   },
 };
