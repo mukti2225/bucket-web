@@ -5,15 +5,12 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { 
-  ArrowLeft, 
   ArrowRight,
   Sparkles, 
   ChevronRight, 
   ChevronDown,
   Truck,
-  Camera,
-  ShieldCheck,
-  CheckCircle2
+  Camera
 } from "lucide-react";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";

@@ -7,8 +7,7 @@ import {
   SlidersHorizontal, 
   ChevronDown, 
   Check, 
-  RotateCcw,
-  Sparkles
+  RotateCcw
 } from "lucide-react";
 import { OCCASIONS_LIST } from "@/data/products";
 import ProductCard from "@/components/product/ProductCard";
@@ -21,7 +20,6 @@ import { categoryService } from "@/services/category.service";
 export default function ProductListingPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{ name: string; count: number }[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   // Filter States
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -45,7 +43,6 @@ export default function ProductListingPage() {
       if (catRes.success && Array.isArray(catRes.data)) {
         setCategories(catRes.data.map((c) => ({ name: c.name, count: c.count })));
       }
-      setIsLoading(false);
     })();
     return () => {
       active = false;

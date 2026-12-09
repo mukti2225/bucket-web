@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ShieldCheck, Truck, Sparkles, Clock, Heart } from "lucide-react";
 
 export default function Footer() {
   return (

@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowRight, ShoppingBag, Heart, Star, Sparkles, Check } from "lucide-react";
+import { ArrowRight, ShoppingBag, Sparkles } from "lucide-react";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
 

@@ -3,14 +3,11 @@
 import { useEffect, useState } from "react";
 import { addressService } from "@/services/address.service";
 import { 
-  MapPin, 
   Plus, 
   Trash2, 
   Edit3, 
-  Check, 
   X, 
   Search,
-  CheckCircle2,
   Home,
   Building2
 } from "lucide-react";

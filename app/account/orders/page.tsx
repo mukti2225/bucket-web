@@ -10,14 +10,8 @@ import {
   Search, 
   Camera, 
   Truck, 
-  CheckCircle2, 
-  Clock, 
   X, 
-  Sparkles,
-  ArrowRight,
-  ExternalLink,
-  MessageCircle,
-  RotateCcw
+  ArrowRight
 } from "lucide-react";
 import { formatCurrency } from "@/utils/currency";
 

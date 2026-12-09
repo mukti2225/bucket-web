@@ -4,18 +4,14 @@ import { useEffect, useState } from "react";
 import { recipientService } from "@/services/recipient.service";
 import Link from "next/link";
 import { 
-  Users, 
   Plus, 
   MapPin, 
   Phone, 
-  Heart, 
   Calendar, 
   Trash2, 
   Edit3, 
-  Check, 
   X,
   Sparkles,
-  ArrowRight,
   Gift
 } from "lucide-react";
 import { Recipient } from "@/types";

@@ -11,13 +11,8 @@ import {
   Check, 
   Plus, 
   Minus, 
-  Sparkles, 
-  Truck, 
-  ShieldCheck, 
   ChevronRight,
-  Share2,
-  ChevronDown,
-  Info
+  Share2
 } from "lucide-react";
 import { PRODUCTS, ADDONS_LIST } from "@/data/products";
 import { formatCurrency } from "@/utils/currency";

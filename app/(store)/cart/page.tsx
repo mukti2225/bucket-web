@@ -8,8 +8,6 @@ import {
   Minus, 
   ArrowRight, 
   ShoppingBag, 
-  Sparkles, 
-  ShieldCheck, 
   ChevronRight,
   ArrowLeft
 } from "lucide-react";

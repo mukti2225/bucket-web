@@ -8,7 +8,6 @@ import {
   Sparkles, 
   ShoppingBag, 
   Check, 
-  Heart, 
   Truck, 
   ShieldCheck, 
   Gift, 

@@ -10,17 +10,14 @@ import {
   ShieldCheck, 
   Clock, 
   Heart, 
-  ChevronRight, 
-  ChevronLeft,
+  ChevronRight,
   Star, 
   ChevronDown, 
   ChevronUp,
   ArrowUpRight
 } from "lucide-react";
-import { PRODUCTS } from "@/data/products";
 import Navbar from "@/components/shared/Navbar";
 import Footer from "@/components/shared/Footer";
-import { useCart } from "@/context/CartContext";
 import { useFavorites } from "@/hooks/use-favorites";
 import { productService } from "@/services/product.service";
 import { formatCurrency } from "@/utils/currency";
@@ -28,7 +25,6 @@ import { formatCurrency } from "@/utils/currency";
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<string>("Semua");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const { addItem } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const filterTabs = [
@@ -288,9 +284,27 @@ export default function HomePage() {
               {/* Social Proof */}
               <div className="flex items-center gap-3.5">
                 <div className="flex -space-x-2 overflow-hidden">
-                  <img className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="Customer" />
-                  <img className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Customer" />
-                  <img className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt="Customer" />
+                  <Image
+                    width={32}
+                    height={32}
+                    className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80"
+                    alt="Customer"
+                  />
+                  <Image
+                    width={32}
+                    height={32}
+                    className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80"
+                    alt="Customer"
+                  />
+                  <Image
+                    width={32}
+                    height={32}
+                    className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                    src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80"
+                    alt="Customer"
+                  />
                 </div>
                 <div className="text-xs">
                   <div className="flex items-center gap-1 text-[#C58A32]">
@@ -633,9 +647,11 @@ export default function HomePage() {
                   </div>
 
                   <div className="flex items-center gap-3 pt-5 mt-4 border-t border-[#E8E1DC]/70">
-                    <img
+                    <Image
                       src={t.avatar}
                       alt={t.name}
+                      width={36}
+                      height={36}
                       className="h-9 w-9 rounded-full object-cover border border-[#E8E1DC]"
                     />
                     <div>

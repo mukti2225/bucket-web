@@ -12,8 +12,6 @@ import {
   Users, 
   Settings, 
   ArrowLeft,
-  Bell,
-  Sparkles,
   ExternalLink,
   LogOut,
   ShieldAlert

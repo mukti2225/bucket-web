@@ -4,18 +4,10 @@ import { useEffect, useState } from "react";
 import { reminderService } from "@/services/reminder.service";
 import Link from "next/link";
 import { 
-  Calendar, 
   Plus, 
   Sparkles, 
-  ArrowRight, 
-  Trash2, 
-  Edit3,
-  Heart, 
   Gift, 
-  Clock, 
-  Bell,
-  X,
-  CheckCircle2
+  X
 } from "lucide-react";
 
 interface ReminderItem {

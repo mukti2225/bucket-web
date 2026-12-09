@@ -4,19 +4,11 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { orderService } from "@/services/order.service";
 import { 
-  ShoppingBag, 
   Search, 
-  Filter, 
   Eye, 
-  CheckCircle2, 
-  Clock, 
-  Truck, 
   Camera, 
   Upload, 
-  X, 
-  Sparkles,
-  ExternalLink,
-  ChevronDown
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
